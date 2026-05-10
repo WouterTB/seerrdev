@@ -1,6 +1,25 @@
 import logger from '@server/logger';
 import ServarrBase from './base';
 
+export interface RadarrRelease {
+  guid: string;
+  quality: {
+    quality: {
+      id: number;
+      name: string;
+    };
+  };
+  title: string;
+  size: number;
+  indexer: string;
+  indexerId: number;
+  seeders: number;
+  leechers: number;
+  approved: boolean;
+  rejected: boolean;
+  rejections: string[];
+}
+
 export interface RadarrMovieOptions {
   title: string;
   qualityProfileId: number;
@@ -279,6 +298,32 @@ class RadarrAPI extends ServarrBase<{ movieId: number }> {
       logger.info(`[Radarr] Removed movie ${title}`);
     } catch (e) {
       throw new Error(`[Radarr] Failed to remove movie: ${e.message}`, {
+        cause: e,
+      });
+    }
+  };
+
+  public getReleases = async (movieId: number): Promise<RadarrRelease[]> => {
+    try {
+      const response = await this.axios.get<RadarrRelease[]>('/release', {
+        params: { movieId },
+      });
+      return response.data;
+    } catch (e) {
+      throw new Error(`[Radarr] Failed to retrieve releases: ${e.message}`, {
+        cause: e,
+      });
+    }
+  };
+
+  public grabRelease = async (
+    guid: string,
+    indexerId: number
+  ): Promise<void> => {
+    try {
+      await this.axios.post('/release', { guid, indexerId });
+    } catch (e) {
+      throw new Error(`[Radarr] Failed to grab release: ${e.message}`, {
         cause: e,
       });
     }

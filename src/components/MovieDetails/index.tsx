@@ -6,6 +6,7 @@ import ImdbLogo from '@app/assets/services/imdb.svg';
 import Spinner from '@app/assets/spinner.svg';
 import TmdbLogo from '@app/assets/tmdb_logo.svg';
 import BlocklistModal from '@app/components/BlocklistModal';
+import TorrentPickerModal from '@app/components/TorrentPickerModal';
 import Button from '@app/components/Common/Button';
 import CachedImage from '@app/components/Common/CachedImage';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
@@ -40,6 +41,7 @@ import {
   EyeSlashIcon,
   FilmIcon,
   MinusCircleIcon,
+  MagnifyingGlassIcon,
   PlayIcon,
   StarIcon,
   TicketIcon,
@@ -131,6 +133,7 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
   const [isBlocklistUpdating, setIsBlocklistUpdating] =
     useState<boolean>(false);
   const [showBlocklistModal, setShowBlocklistModal] = useState(false);
+  const [showTorrentPicker, setShowTorrentPicker] = useState(false);
   const { addToast } = useToasts();
 
   const {
@@ -485,6 +488,12 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
         onComplete={onClickHideItemBtn}
         isUpdating={isBlocklistUpdating}
       />
+      <TorrentPickerModal
+        tmdbId={data.id}
+        movieTitle={data.title}
+        show={showTorrentPicker}
+        onClose={() => setShowTorrentPicker(false)}
+      />
       <div className="media-header">
         <div className="media-poster">
           <CachedImage
@@ -619,6 +628,18 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
           <div className="z-20">
             <PlayButton links={mediaLinks} />
           </div>
+          {hasPermission(Permission.MANAGE_REQUESTS) && (
+            <Tooltip content="Pick Torrent">
+              <Button
+                buttonType="ghost"
+                className="z-40 ml-2 first:ml-0"
+                buttonSize="md"
+                onClick={() => setShowTorrentPicker(true)}
+              >
+                <MagnifyingGlassIcon />
+              </Button>
+            </Tooltip>
+          )}
           <RequestButton
             mediaType="movie"
             media={data.mediaInfo}

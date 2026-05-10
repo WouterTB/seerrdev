@@ -1,12 +1,16 @@
 import IMDBRadarrProxy from '@server/api/rating/imdbRadarrProxy';
 import RottenTomatoes from '@server/api/rating/rottentomatoes';
 import { type RatingResponse } from '@server/api/ratings';
+import RadarrAPI from '@server/api/servarr/radarr';
 import TheMovieDb from '@server/api/themoviedb';
 import { MediaType } from '@server/constants/media';
 import { getRepository } from '@server/datasource';
 import Media from '@server/entity/Media';
 import { Watchlist } from '@server/entity/Watchlist';
+import { Permission } from '@server/lib/permissions';
+import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
+import { isAuthenticated } from '@server/middleware/auth';
 import { mapMovieDetails } from '@server/models/Movie';
 import { mapMovieResult } from '@server/models/Search';
 import { Router } from 'express';
@@ -232,5 +236,82 @@ movieRoutes.get('/:id/ratingscombined', async (req, res, next) => {
     });
   }
 });
+
+movieRoutes.get(
+  '/:id/torrents',
+  isAuthenticated(Permission.MANAGE_REQUESTS),
+  async (req, res, next) => {
+    const settings = getSettings();
+    const radarrSettings =
+      settings.radarr.find((r) => !r.is4k && r.isDefault) ??
+      settings.radarr.find((r) => !r.is4k);
+
+    if (!radarrSettings) {
+      return next({ status: 404, message: 'No Radarr server configured.' });
+    }
+
+    const radarr = new RadarrAPI({
+      apiKey: radarrSettings.apiKey,
+      url: RadarrAPI.buildUrl(radarrSettings, '/api/v3'),
+    });
+
+    try {
+      const radarrMovie = await radarr.getMovieByTmdbId(
+        Number(req.params.id)
+      );
+      const releases = await radarr.getReleases(radarrMovie.id);
+      return res.status(200).json(releases);
+    } catch (e) {
+      logger.debug('Something went wrong retrieving torrents for movie', {
+        label: 'API',
+        errorMessage: e.message,
+        movieId: req.params.id,
+      });
+      return next({ status: 500, message: 'Unable to retrieve torrents.' });
+    }
+  }
+);
+
+movieRoutes.post(
+  '/:id/torrents',
+  isAuthenticated(Permission.MANAGE_REQUESTS),
+  async (req, res, next) => {
+    const settings = getSettings();
+    const radarrSettings =
+      settings.radarr.find((r) => !r.is4k && r.isDefault) ??
+      settings.radarr.find((r) => !r.is4k);
+
+    if (!radarrSettings) {
+      return next({ status: 404, message: 'No Radarr server configured.' });
+    }
+
+    const { guid, indexerId } = req.body as {
+      guid: string;
+      indexerId: number;
+    };
+
+    if (!guid || indexerId === undefined) {
+      return next({ status: 400, message: 'Missing guid or indexerId.' });
+    }
+
+    const radarr = new RadarrAPI({
+      apiKey: radarrSettings.apiKey,
+      url: RadarrAPI.buildUrl(radarrSettings, '/api/v3'),
+    });
+
+    try {
+      await radarr.grabRelease(guid, indexerId);
+      return res.status(200).json({ message: 'Release grabbed successfully.' });
+    } catch (e) {
+      logger.debug('Something went wrong grabbing torrent release', {
+        label: 'API',
+        errorMessage: e.message,
+        movieId: req.params.id,
+        guid,
+      });
+      return next({ status: 500, message: 'Unable to grab release.' });
+    }
+  }
+);
 
 export default movieRoutes;
