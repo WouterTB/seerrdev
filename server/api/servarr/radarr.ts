@@ -8,16 +8,32 @@ export interface RadarrRelease {
       id: number;
       name: string;
     };
+    revision?: {
+      version: number;
+      real: number;
+    };
   };
+  customFormats?: { id: number; name: string }[];
+  customFormatScore?: number;
+  qualityWeight?: number;
+  releaseWeight?: number;
+  age: number;
+  ageHours?: number;
+  ageMinutes?: number;
   title: string;
   size: number;
   indexer: string;
   indexerId: number;
   seeders: number;
   leechers: number;
+  protocol: 'torrent' | 'usenet';
   approved: boolean;
   rejected: boolean;
   rejections: string[];
+  downloadAllowed?: boolean;
+  indexerFlags?: string[];
+  languages?: { id: number; name: string }[];
+  releaseGroup?: string;
 }
 
 export interface RadarrMovieOptions {

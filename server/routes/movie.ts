@@ -256,18 +256,53 @@ movieRoutes.get(
     });
 
     try {
-      const radarrMovie = await radarr.getMovieByTmdbId(
-        Number(req.params.id)
-      );
+      let radarrMovie = await radarr.getMovieByTmdbId(Number(req.params.id));
+
+      if (!radarrMovie.id) {
+        logger.info(
+          'Movie not in Radarr library — auto-adding without search for interactive search',
+          {
+            label: 'Pick Torrent',
+            tmdbId: req.params.id,
+            title: radarrMovie.title,
+          }
+        );
+
+        radarrMovie = await radarr.addMovie({
+          title: radarrMovie.title,
+          year: radarrMovie.year,
+          qualityProfileId: radarrSettings.activeProfileId,
+          profileId: radarrSettings.activeProfileId,
+          minimumAvailability: radarrSettings.minimumAvailability,
+          rootFolderPath: radarrSettings.activeDirectory,
+          tags: radarrSettings.tags ?? [],
+          tmdbId: Number(req.params.id),
+          monitored: true,
+          searchNow: false,
+        });
+
+        if (!radarrMovie.id) {
+          return next({
+            status: 500,
+            message: 'Failed to add movie to Radarr.',
+          });
+        }
+      }
+
       const releases = await radarr.getReleases(radarrMovie.id);
       return res.status(200).json(releases);
     } catch (e) {
-      logger.debug('Something went wrong retrieving torrents for movie', {
+      logger.error('Something went wrong retrieving torrents for movie', {
         label: 'API',
         errorMessage: e.message,
         movieId: req.params.id,
       });
-      return next({ status: 500, message: 'Unable to retrieve torrents.' });
+      return next({
+        status: 500,
+        message: e.message?.includes('Movie not found')
+          ? 'Movie not found in Radarr.'
+          : 'Unable to retrieve torrents from Radarr.',
+      });
     }
   }
 );
@@ -303,7 +338,7 @@ movieRoutes.post(
       await radarr.grabRelease(guid, indexerId);
       return res.status(200).json({ message: 'Release grabbed successfully.' });
     } catch (e) {
-      logger.debug('Something went wrong grabbing torrent release', {
+      logger.error('Something went wrong grabbing torrent release', {
         label: 'API',
         errorMessage: e.message,
         movieId: req.params.id,
